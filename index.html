@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TFFSWATCH</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- GSAP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f0f0f;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f0f0f;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .input-dark {
+            background-color: #272727;
+            border: 1px solid #3f3f3f;
+            color: white;
+            transition: all 0.3s ease;
+        }
+        .input-dark:focus {
+            outline: none;
+            border-color: #3ea6ff;
+            box-shadow: 0 0 0 2px rgba(62, 166, 255, 0.2);
+        }
+
+        .btn-primary {
+            background-color: #3ea6ff;
+            color: #0f0f0f;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover {
+            background-color: #65b8ff;
+        }
+
+        /* Loader */
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #3ea6ff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Tabs Active State */
+        .tab-btn.active {
+            border-bottom: 2px solid #ffffff;
+            color: #ffffff;
+        }
+        .tab-btn {
+            color: #aaaaaa;
+            border-bottom: 2px solid transparent;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen relative">
+
+    <!-- ================= SYSTEM NOTIFICATIONS ================= -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- ================= LOCK SCREEN ================= -->
+    <div id="lock-screen" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-zinc-950 px-4">
+        <div class="text-center space-y-6 max-w-md w-full">
+            <div class="mb-4">
+                <i class="ph ph-lock-key text-6xl text-zinc-500"></i>
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight">System Locked</h1>
+            <p class="text-zinc-400 text-sm">Enter the environment password to access TFFSWATCH.</p>
+            
+            <form id="lock-form" class="flex flex-col gap-3">
+                <input type="password" id="lock-pass" placeholder="Enter Password" class="input-dark w-full px-4 py-3 rounded-lg text-center tracking-widest" required>
+                <button type="submit" class="w-full bg-white text-black font-bold py-3 rounded-lg hover:bg-zinc-200 transition-colors">Unlock</button>
+            </form>
+            <p id="lock-error" class="text-red-500 text-xs hidden">Access Denied. Incorrect Password.</p>
+        </div>
+    </div>
+
+    <!-- ================= AUTH SCREEN ================= -->
+    <div id="auth-screen" class="absolute inset-0 z-30 hidden flex flex-col items-center justify-center bg-zinc-900 px-4">
+        <div class="w-full max-w-sm p-8 rounded-2xl bg-zinc-800 border border-zinc-700 shadow-2xl transform translate-y-10 opacity-0" id="auth-card">
+            <h2 class="text-3xl font-bold text-center mb-2 text-white">TFFSWATCH</h2>
+            <p class="text-center text-zinc-400 mb-8 text-sm" id="auth-subtitle">Sign in to continue</p>
+
+            <!-- Login Form -->
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Email</label>
+                    <input type="email" id="login-email" class="input-dark w-full px-3 py-2 rounded-md" required>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Password</label>
+                    <input type="password" id="login-pass" class="input-dark w-full px-3 py-2 rounded-md" required>
+                </div>
+                <button type="submit" class="btn-primary w-full py-2.5 rounded-md mt-2 flex justify-center items-center gap-2">
+                    <span>Sign In</span>
+                    <div class="loader" id="login-loader"></div>
+                </button>
+            </form>
+
+            <!-- Signup Form (Hidden initially) -->
+            <form id="signup-form" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Username</label>
+                    <input type="text" id="signup-username" class="input-dark w-full px-3 py-2 rounded-md" placeholder="Display Name" required>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Email</label>
+                    <input type="email" id="signup-email" class="input-dark w-full px-3 py-2 rounded-md" required>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Password</label>
+                    <input type="password" id="signup-pass" class="input-dark w-full px-3 py-2 rounded-md" required>
+                </div>
+                <button type="submit" class="btn-primary w-full py-2.5 rounded-md mt-2 flex justify-center items-center gap-2">
+                    <span>Create Account</span>
+                    <div class="loader" id="signup-loader"></div>
+                </button>
+            </form>
+
+            <div class="mt-6 text-center text-sm">
+                <p class="text-zinc-400" id="auth-switch-text">Don't have an account?</p>
+                <button id="toggle-auth" class="text-blue-400 hover:text-blue-300 font-medium mt-1">Create one now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN APP ================= -->
+    <div id="app-screen" class="absolute inset-0 z-20 hidden flex flex-col bg-zinc-900 overflow-hidden">
+        
+        <!-- Header -->
+        <header class="flex items-center justify-between px-4 py-3 bg-zinc-900 border-b border-zinc-800 z-20">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center">
+                    <i class="ph ph-play-fill text-white text-lg"></i>
+                </div>
+                <h1 class="text-lg font-bold tracking-tight">TFFSWATCH</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="user-display-name" class="hidden md:block text-sm text-zinc-300"></span>
+                <button id="logout-btn" class="text-zinc-400 hover:text-white p-2">
+                    <i class="ph ph-sign-out text-xl"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <div class="flex border-b border-zinc-800 bg-zinc-900 z-20">
+            <button id="tab-watch" class="tab-btn active flex-1 py-3 text-sm font-medium flex justify-center items-center gap-2" onclick="switchTab('watch')">
+                <i class="ph ph-television"></i> Watch
+            </button>
+            <button id="tab-profile" class="tab-btn flex-1 py-3 text-sm font-medium flex justify-center items-center gap-2" onclick="switchTab('profile')">
+                <i class="ph ph-user"></i> Profile & Upload
+            </button>
+        </div>
+
+        <!-- Content Area -->
+        <main class="flex-1 overflow-y-auto relative">
+            
+            <!-- WATCH TAB CONTENT -->
+            <div id="view-watch" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-20">
+                <!-- Videos injected here -->
+                <div class="col-span-full flex flex-col items-center justify-center py-20 text-zinc-500 hidden" id="empty-state">
+                    <i class="ph ph-film-strip text-4xl mb-3"></i>
+                    <p>No videos available yet.</p>
+                </div>
+            </div>
+
+            <!-- PROFILE TAB CONTENT -->
+            <div id="view-profile" class="hidden p-4 max-w-2xl mx-auto pb-20">
+                
+                <!-- Upload Section -->
+                <div class="bg-zinc-800 p-6 rounded-xl border border-zinc-700 mb-8">
+                    <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                        <i class="ph ph-upload-simple text-blue-400"></i> Upload Video
+                    </h2>
+                    <p class="text-zinc-400 text-sm mb-4">Paste a YouTube link (Video or Short) to share it on TFFSWATCH.</p>
+                    
+                    <form id="upload-form" class="space-y-4">
+                        <div>
+                            <input type="text" id="youtube-url" placeholder="https://www.youtube.com/watch?v=..." class="input-dark w-full px-4 py-3 rounded-lg" required>
+                        </div>
+                        
+                        <!-- Preview Container -->
+                        <div id="url-preview" class="hidden bg-zinc-900 p-3 rounded-lg border border-zinc-700 flex gap-3 items-center">
+                            <img id="preview-thumb" src="" class="w-24 h-16 object-cover rounded bg-zinc-800">
+                            <div class="overflow-hidden">
+                                <p class="text-sm font-medium text-white truncate">Video Found</p>
+                                <p class="text-xs text-green-400">Ready to upload</p>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-primary w-full py-3 rounded-lg font-bold flex justify-center items-center gap-2">
+                            <span>Post Video</span>
+                            <div class="loader" id="upload-loader"></div>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="border-t border-zinc-800 pt-6">
+                    <h3 class="text-lg font-semibold mb-4 text-zinc-300">Your Stats</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-zinc-800 p-4 rounded-lg text-center">
+                            <span class="block text-2xl font-bold text-white" id="stat-uploads">0</span>
+                            <span class="text-xs text-zinc-500 uppercase tracking-wide">Uploads</span>
+                        </div>
+                        <div class="bg-zinc-800 p-4 rounded-lg text-center">
+                            <span class="block text-2xl font-bold text-white">Member</span>
+                            <span class="text-xs text-zinc-500 uppercase tracking-wide">Status</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut, onAuthStateChanged, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp, doc, getDocs, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Configuration & Constants ---
+        const ENV_PASSWORD = "tffsjhingalalalulu";
+        
+        // --- Firebase Init ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCTGt0HG2g6pgw-qOYa3ZbzZU3MxE1GC3Q",
+            authDomain: "tffswatch.firebaseapp.com",
+            projectId: "tffswatch",
+            storageBucket: "tffswatch.firebasestorage.app",
+            messagingSenderId: "445153436441",
+            appId: "1:445153436441:web:b5850368239af851011b88",
+            measurementId: "G-EJPG6Z53J6"
+        };
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- State Management ---
+        let currentUser = null;
+        let isLocked = true;
+
+        // --- DOM Elements ---
+        const els = {
+            lockScreen: document.getElementById('lock-screen'),
+            lockForm: document.getElementById('lock-form'),
+            lockInput: document.getElementById('lock-pass'),
+            lockError: document.getElementById('lock-error'),
+            
+            authScreen: document.getElementById('auth-screen'),
+            authCard: document.getElementById('auth-card'),
+            loginForm: document.getElementById('login-form'),
+            signupForm: document.getElementById('signup-form'),
+            toggleAuthBtn: document.getElementById('toggle-auth'),
+            authSubtitle: document.getElementById('auth-subtitle'),
+            authSwitchText: document.getElementById('auth-switch-text'),
+            
+            appScreen: document.getElementById('app-screen'),
+            logoutBtn: document.getElementById('logout-btn'),
+            userDisplayName: document.getElementById('user-display-name'),
+            
+            viewWatch: document.getElementById('view-watch'),
+            viewProfile: document.getElementById('view-profile'),
+            uploadForm: document.getElementById('upload-form'),
+            youtubeInput: document.getElementById('youtube-url'),
+            previewContainer: document.getElementById('url-preview'),
+            previewThumb: document.getElementById('preview-thumb'),
+            statUploads: document.getElementById('stat-uploads'),
+            
+            toasts: document.getElementById('toast-container')
+        };
+
+        // --- Helper: YouTube Parser ---
+        function getYoutubeId(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+
+        // --- Helper: Toast Notification ---
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const colors = type === 'error' ? 'bg-red-600' : (type === 'success' ? 'bg-green-600' : 'bg-blue-600');
+            toast.className = `${colors} text-white px-4 py-3 rounded-lg shadow-lg text-sm font-medium transform transition-all duration-300 translate-x-full opacity-0 flex items-center gap-2`;
+            toast.innerHTML = type === 'success' ? '<i class="ph ph-check-circle text-lg"></i>' + message : '<i class="ph ph-info text-lg"></i>' + message;
+            
+            els.toasts.appendChild(toast);
+            
+            // Animate In
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            // Remove after 3s
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- 1. Lock Screen Logic ---
+        els.lockForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = els.lockInput.value;
+            
+            if (input === ENV_PASSWORD) {
+                isLocked = false;
+                els.lockError.classList.add('hidden');
+                
+                // Animation: Unlock
+                gsap.to(els.lockScreen, {
+                    yPercent: -100,
+                    duration: 0.8,
+                    ease: "power4.inOut",
+                    onComplete: () => {
+                        els.lockScreen.style.display = 'none';
+                        revealNextScreen();
+                    }
+                });
+            } else {
+                els.lockError.classList.remove('hidden');
+                gsap.fromTo(els.lockForm, { x: -10 }, { x: 10, duration: 0.1, repeat: 3, yoyo: true });
+            }
+        });
+
+        // --- 2. Auth Screen Logic ---
+        let isLoginMode = true;
+
+        function revealNextScreen() {
+            // Check current auth state. If logged in, go to app. If not, go to auth.
+            // Note: Listener handles the transition, but we need to show the Auth UI initially if waiting.
+            if (!currentUser) {
+                els.authScreen.classList.remove('hidden');
+                gsap.to(els.authCard, { y: 0, opacity: 1, duration: 0.6, delay: 0.2, ease: "back.out(1.7)" });
+            }
+        }
+
+        els.toggleAuthBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            isLoginMode = !isLoginMode;
+            
+            const formToHide = isLoginMode ? els.signupForm : els.loginForm;
+            const formToShow = isLoginMode ? els.loginForm : els.signupForm;
+            
+            gsap.to(formToHide, { 
+                opacity: 0, 
+                height: 0, 
+                duration: 0.3, 
+                onComplete: () => {
+                    formToHide.classList.add('hidden');
+                    formToShow.classList.remove('hidden');
+                    gsap.fromTo(formToShow, { opacity: 0, height: 0 }, { opacity: 1, height: 'auto', duration: 0.3 });
+                }
+            });
+
+            els.authSubtitle.textContent = isLoginMode ? "Sign in to continue" : "Join the community";
+            els.authSwitchText.textContent = isLoginMode ? "Don't have an account?" : "Already have an account?";
+            els.toggleAuthBtn.textContent = isLoginMode ? "Create one now" : "Sign in";
+        });
+
+        // Auth: Login
+        els.loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const pass = document.getElementById('login-pass').value;
+            const btn = els.loginForm.querySelector('button');
+            const loader = document.getElementById('login-loader');
+            
+            try {
+                btn.disabled = true;
+                loader.style.display = 'block';
+                await signInWithEmailAndPassword(auth, email, pass);
+                // Listener will handle redirection
+            } catch (error) {
+                showToast(error.message, 'error');
+                btn.disabled = false;
+                loader.style.display = 'none';
+            }
+        });
+
+        // Auth: Signup
+        els.signupForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('signup-username').value;
+            const email = document.getElementById('signup-email').value;
+            const pass = document.getElementById('signup-pass').value;
+            const btn = els.signupForm.querySelector('button');
+            const loader = document.getElementById('signup-loader');
+
+            try {
+                btn.disabled = true;
+                loader.style.display = 'block';
+                const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
+                await updateProfile(userCredential.user, { displayName: username });
+                // Listener will handle redirection
+            } catch (error) {
+                showToast(error.message, 'error');
+                btn.disabled = false;
+                loader.style.display = 'none';
+            }
+        });
+
+        els.logoutBtn.addEventListener('click', () => signOut(auth));
+
+        // --- 3. App Logic & Firestore ---
+
+        // Navigation
+        window.switchTab = (tabName) => {
+            if (tabName === 'watch') {
+                document.getElementById('tab-watch').classList.add('active');
+                document.getElementById('tab-profile').classList.remove('active');
+                els.viewWatch.classList.remove('hidden');
+                els.viewProfile.classList.add('hidden');
+            } else {
+                document.getElementById('tab-watch').classList.remove('active');
+                document.getElementById('tab-profile').classList.add('active');
+                els.viewWatch.classList.add('hidden');
+                els.viewProfile.classList.remove('hidden');
+                updateStats(); // Refresh stats when entering profile
+            }
+        };
+
+        // Real-time Data Listener
+        let videosUnsubscribe = null;
+
+        function startApp() {
+            // Hide Auth, Show App
+            if (!els.authScreen.classList.contains('hidden')) {
+                gsap.to(els.authScreen, { opacity: 0, duration: 0.3, onComplete: () => els.authScreen.classList.add('hidden') });
+            }
+            els.appScreen.classList.remove('hidden');
+            els.userDisplayName.textContent = currentUser.displayName || currentUser.email;
+
+            // Load Videos (Public Collection - Rule 1 Adherence)
+            const videosRef = collection(db, 'artifacts', appId, 'public', 'data', 'tffswatch_videos');
+            
+            // Note: Firestore Rule 2 forbids complex queries like orderBy without index. 
+            // We fetch all and sort in memory for this demo, or use simple unordered fetch.
+            // Using onSnapshot for real-time updates.
+            videosUnsubscribe = onSnapshot(videosRef, (snapshot) => {
+                const videos = [];
+                snapshot.forEach(doc => videos.push({ id: doc.id, ...doc.data() }));
+                
+                // Sort by timestamp descending (Client-side sort)
+                videos.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+                
+                renderVideos(videos);
+            }, (error) => {
+                console.error("Firestore Error:", error);
+            });
+        }
+
+        function renderVideos(videos) {
+            els.viewWatch.innerHTML = '';
+            
+            if (videos.length === 0) {
+                els.viewWatch.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-20 text-zinc-500">
+                        <i class="ph ph-film-strip text-4xl mb-3"></i>
+                        <p>No videos available yet.</p>
+                    </div>`;
+                return;
+            }
+
+            videos.forEach(video => {
+                const card = document.createElement('div');
+                card.className = "bg-zinc-800 rounded-xl overflow-hidden cursor-pointer group hover:bg-zinc-700 transition-colors duration-200 border border-zinc-700 hover:border-zinc-600";
+                card.innerHTML = `
+                    <div class="relative aspect-video bg-black overflow-hidden">
+                        <img src="${video.thumbnail}" alt="Thumbnail" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
+                        <div class="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded font-medium">YouTube</div>
+                    </div>
+                    <div class="p-3">
+                        <h3 class="font-bold text-white text-sm line-clamp-2 leading-tight mb-1">${video.title || 'Untitled Video'}</h3>
+                        <div class="flex items-center gap-2 mt-2">
+                            <div class="w-6 h-6 rounded-full bg-zinc-600 flex items-center justify-center text-xs font-bold text-zinc-300">
+                                ${video.uploaderName ? video.uploaderName[0].toUpperCase() : 'U'}
+                            </div>
+                            <span class="text-xs text-zinc-400">${video.uploaderName || 'Unknown'}</span>
+                        </div>
+                    </div>
+                `;
+                card.addEventListener('click', () => {
+                    window.open(video.url, '_blank');
+                });
+                els.viewWatch.appendChild(card);
+            });
+        }
+
+        // Upload Logic
+        els.youtubeInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            const id = getYoutubeId(val);
+            
+            if (id) {
+                els.previewContainer.classList.remove('hidden');
+                els.previewThumb.src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`;
+            } else {
+                els.previewContainer.classList.add('hidden');
+            }
+        });
+
+        els.uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return;
+
+            const url = els.youtubeInput.value;
+            const id = getYoutubeId(url);
+            
+            if (!id) {
+                showToast("Invalid YouTube Link", "error");
+                return;
+            }
+
+            const btn = els.uploadForm.querySelector('button');
+            const loader = document.getElementById('upload-loader');
+
+            try {
+                btn.disabled = true;
+                loader.style.display = 'block';
+
+                const thumb = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+                
+                // Add to Firestore
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'tffswatch_videos'), {
+                    url: url,
+                    videoId: id,
+                    thumbnail: thumb,
+                    uploaderId: currentUser.uid,
+                    uploaderName: currentUser.displayName || "User",
+                    title: "User Uploaded Video", // YouTube API requires key for title, generic fallback
+                    timestamp: serverTimestamp()
+                });
+
+                showToast("Video uploaded successfully!", "success");
+                els.uploadForm.reset();
+                els.previewContainer.classList.add('hidden');
+                switchTab('watch'); // Auto switch to feed
+            } catch (err) {
+                showToast("Upload failed: " + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                loader.style.display = 'none';
+            }
+        });
+
+        // Stats Logic
+        async function updateStats() {
+            if (!currentUser) return;
+            // Simple client-side count logic for demo (fetching all documents is expensive in prod, but okay here)
+            // Ideally use a counter document
+            const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'tffswatch_videos'));
+            const snapshot = await getDocs(q);
+            let count = 0;
+            snapshot.forEach(doc => {
+                if(doc.data().uploaderId === currentUser.uid) count++;
+            });
+            els.statUploads.textContent = count;
+        }
+
+        // --- Auth State Observer ---
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                // If locked, we wait for unlock. If unlocked, we show app.
+                if (!isLocked) {
+                    startApp();
+                } else {
+                    // We are logged in but screen is locked. 
+                    // When lock form submits, it will call revealNextScreen, 
+                    // which checks currentUser and starts app.
+                }
+            } else {
+                // Logged out
+                if (videosUnsubscribe) videosUnsubscribe();
+                els.appScreen.classList.add('hidden');
+                els.youtubeInput.value = ''; // clear form
+                if (!isLocked) {
+                    els.authScreen.classList.remove('hidden');
+                    gsap.to(els.authCard, { opacity: 1, y: 0 });
+                }
+            }
+        });
+        
+        // Initial setup for existing auth token if present in environment
+        const initAuth = async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                try {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } catch (e) {
+                    console.log("Auth token invalid, continuing as guest/signed out");
+                }
+            }
+        };
+        initAuth();
+
+        // Overwrite revealNextScreen to handle the flow properly
+        window.revealNextScreen = () => {
+            if (currentUser) {
+                startApp();
+            } else {
+                els.authScreen.classList.remove('hidden');
+                gsap.to(els.authCard, { y: 0, opacity: 1, duration: 0.6, delay: 0.2, ease: "back.out(1.7)" });
+            }
+        };
+
+    </script>
+</body>
+</html>
