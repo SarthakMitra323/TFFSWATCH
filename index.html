@@ -205,7 +205,7 @@
                     
                     <form id="upload-form" class="space-y-4">
                         <div>
-                            <input type="text" id="youtube-url" placeholder="https://www.youtube.com/watch?v=..." class="input-dark w-full px-4 py-3 rounded-lg" required>
+                            <input type="text" id="youtube-url" placeholder="https://www.youtube.com/shorts/..." class="input-dark w-full px-4 py-3 rounded-lg" required>
                         </div>
                         
                         <!-- Preview Container -->
@@ -252,6 +252,9 @@
         const ENV_PASSWORD = "tffsjhingalalalulu";
         
         // --- Firebase Init ---
+        // Ensure appId is defined safely
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        
         const firebaseConfig = {
             apiKey: "AIzaSyCTGt0HG2g6pgw-qOYa3ZbzZU3MxE1GC3Q",
             authDomain: "tffswatch.firebaseapp.com",
@@ -268,6 +271,10 @@
         // --- State Management ---
         let currentUser = null;
         let isLocked = true;
+
+        signOut(auth).then(() => {
+            console.log("Session reset for security.");
+        });
 
         // --- DOM Elements ---
         const els = {
@@ -299,11 +306,12 @@
             toasts: document.getElementById('toast-container')
         };
 
-        // --- Helper: YouTube Parser ---
+        // --- Helper: YouTube Parser (Updated for Shorts) ---
         function getYoutubeId(url) {
-            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+            // Updated Regex to handle shorts/, youtu.be, and standard watch URLs
+            const regExp = /(?:youtu\.be\/|youtube\.com\/(?:.*v\/|.*u\/\w\/|embed\/|shorts\/|watch\?v=|&v=))([^#&?]*).*/;
             const match = url.match(regExp);
-            return (match && match[2].length === 11) ? match[2] : null;
+            return (match && match[1].length === 11) ? match[1] : null;
         }
 
         // --- Helper: Toast Notification ---
@@ -356,11 +364,13 @@
         let isLoginMode = true;
 
         function revealNextScreen() {
-            // Check current auth state. If logged in, go to app. If not, go to auth.
-            // Note: Listener handles the transition, but we need to show the Auth UI initially if waiting.
+            // Check current auth state. 
+            // Since we force signOut on load, this should typically lead to Auth Screen.
             if (!currentUser) {
                 els.authScreen.classList.remove('hidden');
                 gsap.to(els.authCard, { y: 0, opacity: 1, duration: 0.6, delay: 0.2, ease: "back.out(1.7)" });
+            } else {
+                startApp();
             }
         }
 
@@ -429,7 +439,12 @@
             }
         });
 
-        els.logoutBtn.addEventListener('click', () => signOut(auth));
+        els.logoutBtn.addEventListener('click', () => {
+             signOut(auth);
+             // On manual logout, reload page to bring back lock screen if desired, 
+             // or just show auth screen. Here we show Auth Screen.
+             location.reload(); 
+        });
 
         // --- 3. App Logic & Firestore ---
 
@@ -476,6 +491,7 @@
                 renderVideos(videos);
             }, (error) => {
                 console.error("Firestore Error:", error);
+                showToast("Error loading videos: " + error.message, 'error');
             });
         }
 
@@ -558,7 +574,7 @@
                     thumbnail: thumb,
                     uploaderId: currentUser.uid,
                     uploaderName: currentUser.displayName || "User",
-                    title: "User Uploaded Video", // YouTube API requires key for title, generic fallback
+                    title: "User Uploaded Video", 
                     timestamp: serverTimestamp()
                 });
 
@@ -577,8 +593,6 @@
         // Stats Logic
         async function updateStats() {
             if (!currentUser) return;
-            // Simple client-side count logic for demo (fetching all documents is expensive in prod, but okay here)
-            // Ideally use a counter document
             const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'tffswatch_videos'));
             const snapshot = await getDocs(q);
             let count = 0;
@@ -592,37 +606,22 @@
         onAuthStateChanged(auth, (user) => {
             currentUser = user;
             if (user) {
-                // If locked, we wait for unlock. If unlocked, we show app.
                 if (!isLocked) {
                     startApp();
-                } else {
-                    // We are logged in but screen is locked. 
-                    // When lock form submits, it will call revealNextScreen, 
-                    // which checks currentUser and starts app.
                 }
             } else {
                 // Logged out
                 if (videosUnsubscribe) videosUnsubscribe();
                 els.appScreen.classList.add('hidden');
                 els.youtubeInput.value = ''; // clear form
+                
+                // If the screen is unlocked but user is null, show Auth
                 if (!isLocked) {
                     els.authScreen.classList.remove('hidden');
                     gsap.to(els.authCard, { opacity: 1, y: 0 });
                 }
             }
         });
-        
-        // Initial setup for existing auth token if present in environment
-        const initAuth = async () => {
-            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                try {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } catch (e) {
-                    console.log("Auth token invalid, continuing as guest/signed out");
-                }
-            }
-        };
-        initAuth();
 
         // Overwrite revealNextScreen to handle the flow properly
         window.revealNextScreen = () => {
@@ -637,3 +636,4 @@
     </script>
 </body>
 </html>
+
